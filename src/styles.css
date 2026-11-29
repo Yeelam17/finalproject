@@ -697,6 +697,56 @@ select {
   gap: 1rem;
 }
 
+.chart-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 1rem;
+  border: 1px solid var(--line-dark);
+}
+
+.chart-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chart-tabs button:last-child {
+  border-right: 0;
+}
+
+.chart-tabs button span {
+  color: var(--red);
+  font-family: var(--serif);
+  font-size: 0.7rem;
+}
+
+.chart-tabs button:hover {
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--ink);
+}
+
+.chart-tabs button.is-active {
+  background: var(--ink);
+  color: white;
+}
+
+.chart-tabs button.is-active span {
+  color: #dda49b;
+}
+
+.chart-stage {
+  min-height: 460px;
+}
+
 .chart-card {
   min-width: 0;
   overflow: hidden;
@@ -2498,6 +2548,19 @@ progress::-moz-progress-bar {
 
   .chart-card--wide {
     grid-column: auto;
+  }
+
+  .chart-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .chart-tabs button {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .chart-tabs button:last-child {
+    border-bottom: 0;
   }
 
   .section-heading {

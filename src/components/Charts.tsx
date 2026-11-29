@@ -72,7 +72,7 @@ type LayoutLink = SankeyLink<SankeyDatum, SankeyFlow>;
 type SankeyLayout = SankeyGraph<SankeyDatum, SankeyFlow>;
 
 export function SankeyChart({ entries, language, applyFilter }: ChartProps) {
-  const [detail, setDetail] = useState<"full" | "compact">("full");
+  const [detail, setDetail] = useState<"region" | "equivalence">("region");
   const width = 900;
   const height = 540;
   const total = entries.length;
@@ -126,24 +126,25 @@ export function SankeyChart({ entries, language, applyFilter }: ChartProps) {
     // Aggregate records before layout so 5,691 terms become a small, readable flow.
     for (const entry of entries) {
       const category = `c:${entry.category}`;
-      if (detail === "full") {
+      if (detail === "region") {
         addFlow(`r:${entry.region}`, category);
+      } else {
+        addFlow(
+          category,
+          `e:${entry.multi_equivalent ? "multiple" : "single"}`,
+        );
       }
-      addFlow(
-        category,
-        `e:${entry.multi_equivalent ? "multiple" : "single"}`,
-      );
     }
 
     const generator = sankey<SankeyDatum, SankeyFlow>()
       .nodeId((node) => node.id)
       .nodeWidth(18)
-      .nodePadding(detail === "full" ? 20 : 28)
+      .nodePadding(24)
       .extent([
         [12, 20],
         [width - 12, height - 24],
       ]);
-    if (detail === "full") generator.nodeAlign(sankeyJustify);
+    generator.nodeAlign(sankeyJustify);
 
     const nodeValues = new Map<string, number>();
     for (const flow of flows.values()) {
@@ -153,9 +154,9 @@ export function SankeyChart({ entries, language, applyFilter }: ChartProps) {
     const activeNodes = [...nodes.values()].filter(
       (node) =>
         (nodeValues.get(node.id) ?? 0) > 0 &&
-        (detail === "full" ||
-          node.kind === "strategy" ||
-          node.kind === "equivalence"),
+        (detail === "region"
+          ? node.kind === "region" || node.kind === "strategy"
+          : node.kind === "strategy" || node.kind === "equivalence"),
     );
     const activeIds = new Set(activeNodes.map((node) => node.id));
     const activeFlows = [...flows.values()].filter(
@@ -180,19 +181,19 @@ export function SankeyChart({ entries, language, applyFilter }: ChartProps) {
     <div className="chart-shell">
       <div className="chart-controls">
         <label>
-          <span>{language === "en" ? "Flow detail" : "流程層級"}</span>
+          <span>{language === "en" ? "Flow view" : "流程視圖"}</span>
           <select
             value={detail}
             onChange={(event) =>
-              setDetail(event.target.value as "full" | "compact")
+              setDetail(event.target.value as "region" | "equivalence")
             }
           >
-            <option value="full">
+            <option value="region">
               {language === "en"
-              ? "Region → strategy → equivalence"
-              : "地區 → 策略 → 對等"}
+                ? "Region → strategy"
+                : "地區 → 策略"}
             </option>
-            <option value="compact">
+            <option value="equivalence">
               {language === "en"
                 ? "Strategy → equivalence"
                 : "策略 → 對等"}
@@ -209,8 +210,8 @@ export function SankeyChart({ entries, language, applyFilter }: ChartProps) {
         role="img"
         aria-label={
           language === "en"
-            ? "Sankey diagram linking translation orientation, strategy, and equivalence"
-            : "連結翻譯導向、策略與對等狀態的桑基圖"
+            ? "Two-level Sankey diagram comparing region, strategy, and equivalence one step at a time"
+            : "分兩步比較地區、策略與對等狀態的桑基圖"
         }
       >
         <g>
@@ -642,9 +643,9 @@ export function ScatterChart({
                 key={entry.id}
                 cx={xScale(x)}
                 cy={yScale(y)}
-                r={selected ? 5.5 : 2.6}
+                r={selected ? 6 : 3.1}
                 fill={color}
-                fillOpacity={selected ? 1 : 0.52}
+                fillOpacity={selected ? 1 : 0.78}
                 stroke={selected ? "#171512" : "none"}
                 strokeWidth={selected ? 1.5 : 0}
                 className="scatter-point"

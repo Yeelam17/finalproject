@@ -94,14 +94,14 @@ export const REGION_META: Record<
     zh: "臺灣",
     shortEn: "TW",
     shortZh: "臺",
-    color: "#45645c",
+    color: "#1f5fa8",
   },
   CN: {
     en: "Mainland China",
     zh: "中國大陸",
     shortEn: "CN",
     shortZh: "陸",
-    color: "#aa5d36",
+    color: "#d4512a",
   },
 };
 

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { SankeyChart, ScatterChart, TreemapChart } from "../components/Charts";
 import { DataTable, FilterBar, TermDetail } from "../components/ExplorerControls";
@@ -54,6 +54,9 @@ export function ExplorerPage({
   const selected = entries.find((entry) => entry.id === selectedId);
   const checkedCount = entries.filter((entry) => entry.human_checked).length;
   const comparison = comparisonSummary(entries);
+  const [activeChart, setActiveChart] = useState<
+    "sankey" | "treemap" | "scatter"
+  >("sankey");
 
   const sorted = useMemo(() => {
     // Sorting happens after the shared filters so the grid and all charts agree.
@@ -302,88 +305,129 @@ export function ExplorerPage({
             </span>
             <h2 id="visual-title">
               {language === "en"
-                ? "Compare regional choices through four lenses."
-                : "從四個角度比較兩地譯法。"}
+                ? "Explore regional choices one view at a time."
+                : "每次檢視一種跨地比較視圖。"}
             </h2>
           </div>
           <p>
             {language === "en"
-              ? "Filters and selections travel across every view. Charts show the same records as the grid."
-              : "篩選與選取會在所有視圖間同步；圖表與資料表使用同一批紀錄。"}
+              ? "Switch between three linked views. Filters and selections continue to match the data grid."
+              : "切換三種連動視圖；篩選與選取仍與資料表保持一致。"}
           </p>
         </div>
 
-        <div className="chart-grid">
-          <article className="chart-card chart-card--wide">
-            <header>
-              <span className="card-index">01</span>
-              <div>
-                <h3>
-                  {language === "en"
-                    ? "How strategies flow into equivalence"
-                    : "策略如何流向對等狀態"}
-                </h3>
-                <p>
-                  {language === "en"
-                    ? "How do Taiwan and Mainland China differ in translation strategy and single- versus multiple-equivalent patterns?"
-                    : "臺灣與中國大陸在翻譯策略，以及單一或多重對等詞方面有何差異？"}
-                </p>
-              </div>
-            </header>
-            <SankeyChart
-              entries={filtered}
-              language={language}
-              applyFilter={filterPatch}
-            />
-          </article>
+        <div className="chart-tabs" role="tablist" aria-label="Visualizations">
+          {[
+            {
+              id: "sankey" as const,
+              number: "01",
+              en: "Flow by region",
+              zh: "地區流程",
+            },
+            {
+              id: "treemap" as const,
+              number: "02",
+              en: "Strategy areas",
+              zh: "策略面積",
+            },
+            {
+              id: "scatter" as const,
+              number: "03",
+              en: "Term length",
+              zh: "術語長度",
+            },
+          ].map((chart) => (
+            <button
+              key={chart.id}
+              type="button"
+              role="tab"
+              aria-selected={activeChart === chart.id}
+              className={activeChart === chart.id ? "is-active" : ""}
+              onClick={() => setActiveChart(chart.id)}
+            >
+              <span>{chart.number}</span>
+              {language === "en" ? chart.en : chart.zh}
+            </button>
+          ))}
+        </div>
 
-          <article className="chart-card">
-            <header>
-              <span className="card-index">02</span>
-              <div>
-                <h3>
-                  {language === "en"
-                    ? "Where the strategies accumulate"
-                    : "策略集中在哪裡"}
-                </h3>
-                <p>
-                  {language === "en"
-                    ? "Which region and strategy account for the largest share of the filtered corpus?"
-                    : "哪一地區與策略占目前篩選語料的最大比例？"}
-                </p>
-              </div>
-            </header>
-            <TreemapChart
-              entries={filtered}
-              language={language}
-              applyFilter={filterPatch}
-            />
-          </article>
+        <div className="chart-stage" role="tabpanel">
+          {activeChart === "sankey" && (
+            <article className="chart-card chart-card--wide">
+              <header>
+                <span className="card-index">01</span>
+                <div>
+                  <h3>
+                    {language === "en"
+                      ? "Compare regional strategies"
+                      : "比較兩地的翻譯策略"}
+                  </h3>
+                  <p>
+                    {language === "en"
+                      ? "Choose one two-level flow at a time: region to strategy, or strategy to equivalence."
+                      : "每次只顯示兩層流程：地區到策略，或策略到對等狀態。"}
+                  </p>
+                </div>
+              </header>
+              <SankeyChart
+                entries={filtered}
+                language={language}
+                applyFilter={filterPatch}
+              />
+            </article>
+          )}
 
-          <article className="chart-card">
-            <header>
-              <span className="card-index">03</span>
-              <div>
-                <h3>
-                  {language === "en"
-                    ? "Length against length"
-                    : "源語與譯語長度"}
-                </h3>
-                <p>
-                  {language === "en"
-                    ? "How does English term length relate to Chinese character length in each region?"
-                    : "兩地譯法的中文字數與英文詞長有何關係？"}
-                </p>
-              </div>
-            </header>
-            <ScatterChart
-              entries={filtered}
-              language={language}
-              selectedId={selectedId}
-              selectTerm={selectTerm}
-              applyFilter={filterPatch}
-            />
-          </article>
+          {activeChart === "treemap" && (
+            <article className="chart-card chart-card--wide">
+              <header>
+                <span className="card-index">02</span>
+                <div>
+                  <h3>
+                    {language === "en"
+                      ? "Where the strategies accumulate"
+                      : "策略集中在哪裡"}
+                  </h3>
+                  <p>
+                    {language === "en"
+                      ? "Which region and strategy account for the largest share of the filtered corpus?"
+                      : "哪一地區與策略占目前篩選語料的最大比例？"}
+                  </p>
+                </div>
+              </header>
+              <TreemapChart
+                entries={filtered}
+                language={language}
+                applyFilter={filterPatch}
+              />
+            </article>
+          )}
+
+          {activeChart === "scatter" && (
+            <article className="chart-card chart-card--wide">
+              <header>
+                <span className="card-index">03</span>
+                <div>
+                  <h3>
+                    {language === "en"
+                      ? "Length against length"
+                      : "源語與譯語長度"}
+                  </h3>
+                  <p>
+                    {language === "en"
+                      ? "How does English term length relate to Chinese character length in each region?"
+                      : "兩地譯法的中文字數與英文詞長有何關係？"}
+                  </p>
+                </div>
+              </header>
+              <ScatterChart
+                entries={filtered}
+                language={language}
+                selectedId={selectedId}
+                selectTerm={selectTerm}
+                applyFilter={filterPatch}
+              />
+            </article>
+          )}
         </div>
       </section>
 
