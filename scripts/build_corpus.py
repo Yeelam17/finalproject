@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the cleaned NAER corpus, classifications, QA sample, and downloads."""
+"""Build the cleaned three-region corpus, classifications, QA sample, and downloads."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import csv
 import hashlib
 import html
 import json
-import random
 import re
 import shutil
 import unicodedata
@@ -25,10 +24,13 @@ MAINLAND_MANIFEST = (
 )
 REVIEW_SOURCE = ROOT / "data" / "review" / "review-2026-11-26.json"
 REVIEW_CORRECTIONS = ROOT / "data" / "review" / "corrections-2026-11-26.json"
+HK_REVIEW_OUT = ROOT / "data" / "review" / "hk-ocr-review-2026-11-30.csv"
+HK_SOURCE = ROOT / "data" / "source" / "hk_market_terms.json"
+HK_MANIFEST = ROOT / "data" / "source" / "hk_market_terms_manifest.json"
 OUT = ROOT / "public" / "data"
 RAW_OUT = OUT / "source"
 COLLECTED = "2026-11-24"
-GENERATED = "2026-11-26"
+GENERATED = "2026-11-30"
 RANDOM_SEED = 2026
 QA_SIZE = 50
 
@@ -523,6 +525,64 @@ def apply_human_review(entries: list[dict]) -> dict:
     }
 
 
+def add_hong_kong_entries(entries: list[dict]) -> None:
+    """Append OCR-extracted FEHD market booklet terms without implying review."""
+    if not HK_SOURCE.exists() or not HK_MANIFEST.exists():
+        raise FileNotFoundError("Run scripts/import_hk_terms.py before building")
+    manifest = json.loads(HK_MANIFEST.read_text(encoding="utf-8"))
+    rows = json.loads(HK_SOURCE.read_text(encoding="utf-8"))
+    for row in rows:
+        source_text = clean_text(row["source_text"])
+        target_text = clean_text(row["target_text"])
+        primary, alternatives = primary_target(target_text)
+        category, evidence, confidence, _ = classify(source_text, target_text)
+        entries.append(
+            {
+                "id": row["id"],
+                "region": "HK",
+                "region_label": "Hong Kong",
+                "source_record_id": row["source_record_id"],
+                "source_text": source_text,
+                "target_text": target_text,
+                "target_primary": primary,
+                "target_alternatives": alternatives,
+                "source": (
+                    "Food and Environmental Hygiene Department (FEHD), "
+                    f"Common Food/Goods Items and Service Trades in Public Markets, "
+                    f"page {row['source_record_id'].split()[0][2:]}"
+                ),
+                "source_url": row["source_url"],
+                "category": category,
+                "orientation": CATEGORY_ORIENTATION[category],
+                "category_confidence": confidence,
+                "category_evidence": evidence,
+                "human_checked": False,
+                "review_status": "unreviewed",
+                "review_note": "",
+                "reviewed_at": "",
+                "multi_equivalent": len(alternatives) > 1,
+                "unit": "term",
+                "key_term": source_text,
+                "year": 2026,
+                "update_date": "2026-09-23",
+                "notes": "",
+                "english_key": english_key(source_text),
+                "food_category": row["category_hk_en"],
+                "matched_taiwan_ids": [],
+                "ocr_confidence": row["ocr_confidence"],
+                "ocr_chinese_raw": row["ocr_chinese_raw"],
+                "ocr_english_raw": row["ocr_english_raw"],
+                "matched_existing_ids": [
+                    value
+                    for value in row.get("matched_ids", "").split(";")
+                    if value
+                ],
+            }
+        )
+    if len(rows) != manifest["extracted_rows"]:
+        raise ValueError("Hong Kong extraction count does not match its manifest")
+
+
 def build_rows() -> tuple[list[dict], list[list[str]]]:
     raw_rows = read_ods_rows(SOURCE)
     if not raw_rows:
@@ -576,6 +636,7 @@ def build_rows() -> tuple[list[dict], list[list[str]]]:
             }
         )
     add_mainland_entries(entries)
+    add_hong_kong_entries(entries)
     review_summary = apply_human_review(entries)
     entries.sort(key=lambda item: item["id"])
     seen_normalized: set[str] = set()
@@ -587,10 +648,18 @@ def build_rows() -> tuple[list[dict], list[list[str]]]:
 
 
 def add_qa_sample(entries: list[dict]) -> None:
-    """Select a reproducible 50-record QA sample from the complete corpus."""
-    ids = [entry["id"] for entry in entries]
-    random.Random(RANDOM_SEED).shuffle(ids)
-    selected = set(ids[:QA_SIZE])
+    """Preserve the reviewed sample when new regional sources are added."""
+    exported = json.loads(REVIEW_SOURCE.read_text(encoding="utf-8-sig"))
+    selected = set(exported["decisions"])
+    known_ids = {entry["id"] for entry in entries}
+    if not selected.issubset(known_ids):
+        missing = sorted(selected - known_ids)
+        raise ValueError(f"Reviewed QA IDs are missing from the corpus: {missing}")
+    if len(selected) != QA_SIZE:
+        raise ValueError(
+            f"Review file must contain exactly {QA_SIZE} QA decisions, "
+            f"found {len(selected)}"
+        )
     for entry in entries:
         entry["qa_sample"] = entry["id"] in selected
 
@@ -605,6 +674,59 @@ def write_json(path: Path, value: object, *, pretty: bool = False) -> None:
         json.dumps(value, **options) + "\n",
         encoding="utf-8",
     )
+
+
+def write_hk_review_workbook() -> str:
+    """Write an explicit review sheet without altering OCR source values."""
+    rows = json.loads(HK_SOURCE.read_text(encoding="utf-8"))
+    fields = [
+        "priority",
+        "id",
+        "page_location",
+        "english_term",
+        "chinese_term",
+        "ocr_confidence",
+        "needs_review",
+        "ocr_english_raw",
+        "ocr_chinese_raw",
+        "matched_existing_ids",
+        "review_decision",
+        "corrected_english",
+        "corrected_chinese",
+        "reviewer_notes",
+    ]
+    destination = RAW_OUT / "hk_market_terms_review.csv"
+    with destination.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        for row in sorted(
+            rows,
+            key=lambda value: (
+                not value["needs_review"],
+                value["ocr_confidence"],
+                value["id"],
+            ),
+        ):
+            writer.writerow(
+                {
+                    "priority": 1 if row["needs_review"] else 2,
+                    "id": row["id"],
+                    "page_location": row["source_record_id"],
+                    "english_term": row["source_text"],
+                    "chinese_term": row["target_text"],
+                    "ocr_confidence": row["ocr_confidence"],
+                    "needs_review": row["needs_review"],
+                    "ocr_english_raw": row["ocr_english_raw"],
+                    "ocr_chinese_raw": row["ocr_chinese_raw"],
+                    "matched_existing_ids": row["matched_ids"],
+                    "review_decision": "",
+                    "corrected_english": "",
+                    "corrected_chinese": "",
+                    "reviewer_notes": "",
+                }
+            )
+    shutil.copyfile(destination, HK_REVIEW_OUT)
+    return destination.name
 
 
 def main() -> None:
@@ -638,6 +760,13 @@ def main() -> None:
     shutil.copyfile(SOURCE, copy_target)
     mainland_copy = RAW_OUT / "china_food_composition_matched.csv"
     shutil.copyfile(MAINLAND_SOURCE, mainland_copy)
+    hk_copy = RAW_OUT / "hk_market_terms.csv"
+    hk_json_copy = RAW_OUT / "hk_market_terms.json"
+    hk_manifest_copy = RAW_OUT / "hk_market_terms_manifest.json"
+    shutil.copyfile(ROOT / "data" / "source" / "hk_market_terms.csv", hk_copy)
+    shutil.copyfile(HK_SOURCE, hk_json_copy)
+    shutil.copyfile(HK_MANIFEST, hk_manifest_copy)
+    hk_review_file = write_hk_review_workbook()
 
     write_json(OUT / "corpus.json", entries)
     write_json(
@@ -682,6 +811,10 @@ def main() -> None:
         "reviewed_at",
         "source_target_text",
         "qa_sample",
+        "matched_existing_ids",
+        "ocr_confidence",
+        "ocr_chinese_raw",
+        "ocr_english_raw",
     ]
     with (OUT / "corpus.csv").open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=csv_fields, lineterminator="\n")
@@ -693,18 +826,24 @@ def main() -> None:
     orientation_counts = Counter(entry["orientation"] for entry in entries)
     region_counts = Counter(entry["region"] for entry in entries)
     mainland_manifest = json.loads(MAINLAND_MANIFEST.read_text(encoding="utf-8"))
+    hk_manifest = json.loads(HK_MANIFEST.read_text(encoding="utf-8"))
     mainland_entries = [entry for entry in entries if entry["region"] == "CN"]
+    hk_entries = [entry for entry in entries if entry["region"] == "HK"]
+    regions_by_key: dict[str, set[str]] = {}
+    for entry in entries:
+        regions_by_key.setdefault(entry["english_key"], set()).add(entry["region"])
     matched_concepts = {
-        entry["english_key"]
-        for entry in entries
-        if any(
-            other["region"] == "CN" and other["english_key"] == entry["english_key"]
-            for other in entries
-        )
+        key for key, regions in regions_by_key.items() if len(regions) >= 2
+    }
+    three_region_concepts = {
+        key for key, regions in regions_by_key.items() if len(regions) == 3
     }
     manifest = {
-        "title": "Terminology in Translation: Taiwan and Mainland China",
-        "source": "NAER 樂詞網 and China Food Composition Table bilingual food names",
+        "title": "Terminology in Translation: Hong Kong, Mainland China, and Taiwan",
+        "source": (
+            "NAER 樂詞網, China Food Composition Table bilingual food names, "
+            "and the FEHD public-market items booklet"
+        ),
         "source_dataset": "農學名詞-食品科學與營養學名詞",
         "source_file": copy_target.name,
         "mainland_file": mainland_copy.name,
@@ -731,6 +870,20 @@ def main() -> None:
             "Project owner confirmed permission on 2026-11-26 to publish the "
             "matched bilingual food-name records. The full nutritional table is not included."
         ),
+        "hong_kong_source": HK_MANIFEST.relative_to(ROOT).as_posix(),
+        "hong_kong_page_url": hk_manifest["source_page"],
+        "hong_kong_pdf_url": hk_manifest["source_pdf"],
+        "hong_kong_file": hk_copy.name,
+        "hong_kong_review_file": hk_review_file,
+        "hong_kong_collected": hk_manifest["retrieved"],
+        "hong_kong_ocr_rows": len(hk_entries),
+        "hong_kong_ocr_low_confidence_rows": hk_manifest["low_confidence_rows"],
+        "hong_kong_source_note": (
+            "Chinese-English pairs extracted by OCR from FEHD's official booklet. "
+            "OCR terms remain unverified unless human_checked is true."
+        ),
+        "three_region_concepts": len(three_region_concepts),
+        "two_region_concepts": len(matched_concepts) - len(three_region_concepts),
         "human_review": review_summary,
         "raw_rows": len(raw_rows) - 1,
         "missing_cells": 0,
@@ -756,6 +909,10 @@ def main() -> None:
                 OUT / "manifest.json",
                 copy_target,
                 mainland_copy,
+                hk_copy,
+                hk_json_copy,
+                hk_manifest_copy,
+                RAW_OUT / hk_review_file,
             ]
         ]
     )

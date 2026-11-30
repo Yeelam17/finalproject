@@ -17,6 +17,8 @@ export const CATEGORY_ORDER: CategoryId[] = [
   "hybrid",
 ];
 
+export const REGION_ORDER: RegionId[] = ["HK", "CN", "TW"];
+
 export const CATEGORY_META: Record<
   CategoryId,
   {
@@ -89,6 +91,13 @@ export const REGION_META: Record<
   RegionId,
   { en: string; zh: string; shortEn: string; shortZh: string; color: string }
 > = {
+  HK: {
+    en: "Hong Kong",
+    zh: "香港",
+    shortEn: "HK",
+    shortZh: "港",
+    color: "#6b3fa0",
+  },
   TW: {
     en: "Taiwan",
     zh: "臺灣",
@@ -181,19 +190,20 @@ const rawTerms = (entry: CorpusEntry): string[] =>
     .filter(Boolean);
 
 const compareTermGroups = (
-  taiwanEntries: CorpusEntry[],
-  mainlandEntries: CorpusEntry[],
+  leftEntries: CorpusEntry[],
+  rightEntries: CorpusEntry[],
 ): ComparisonStatus => {
-  const rawTaiwan = taiwanEntries.flatMap(rawTerms);
-  const rawMainland = mainlandEntries.flatMap(rawTerms);
-  if (rawTaiwan.some((term) => rawMainland.includes(term))) return "same";
-  const taiwan = taiwanEntries.flatMap(comparableTerms);
-  const mainland = mainlandEntries.flatMap(comparableTerms);
-  if (taiwan.some((term) => mainland.includes(term))) return "script_only";
+  const rawLeft = leftEntries.flatMap(rawTerms);
+  const rawRight = rightEntries.flatMap(rawTerms);
+  if (rawLeft.some((term) => rawRight.includes(term))) return "same";
+  const left = leftEntries.flatMap(comparableTerms);
+  const right = rightEntries.flatMap(comparableTerms);
+  if (left.some((term) => right.includes(term))) return "script_only";
   if (
-    taiwan.some((left) =>
-      mainland.some(
-        (right) => left.includes(right) || right.includes(left),
+    left.some((leftTerm) =>
+      right.some(
+        (rightTerm) =>
+          leftTerm.includes(rightTerm) || rightTerm.includes(leftTerm),
       ),
     )
   ) {
@@ -215,15 +225,62 @@ export const annotateRegionalComparisons = (
 
   const statusByKey = new Map<string, ComparisonStatus>();
   const partnersByKey = new Map<string, string[]>();
+  const matchedRegionsByKey = new Map<string, RegionId[]>();
+  const pairStatusesByKey = new Map<
+    string,
+    Array<{ regions: [RegionId, RegionId]; status: ComparisonStatus }>
+  >();
   for (const [key, group] of groups) {
-    const taiwan = group.filter((entry) => entry.region === "TW");
-    const mainland = group.filter((entry) => entry.region === "CN");
-    if (!taiwan.length || !mainland.length) continue;
-    statusByKey.set(key, compareTermGroups(taiwan, mainland));
-    partnersByKey.set(key, [
-      ...taiwan.map((entry) => `臺灣：${entry.target_text}`),
-      ...mainland.map((entry) => `中國大陸：${entry.target_text}`),
-    ]);
+    const regions = REGION_ORDER.filter((region) =>
+      group.some((entry) => entry.region === region),
+    );
+    if (regions.length < 2) continue;
+    const pairStatuses: Array<{
+      regions: [RegionId, RegionId];
+      status: ComparisonStatus;
+    }> = [];
+    for (let leftIndex = 0; leftIndex < regions.length; leftIndex += 1) {
+      for (
+        let rightIndex = leftIndex + 1;
+        rightIndex < regions.length;
+        rightIndex += 1
+      ) {
+        const left = regions[leftIndex];
+        const right = regions[rightIndex];
+        pairStatuses.push({
+          regions: [left, right],
+          status: compareTermGroups(
+            group.filter((entry) => entry.region === left),
+            group.filter((entry) => entry.region === right),
+          ),
+        });
+      }
+    }
+    const pairValues = pairStatuses.map((pair) => pair.status);
+    const status: ComparisonStatus =
+      pairValues.every((value) => value === "same")
+        ? "same"
+        : pairValues.every(
+              (value) => value === "same" || value === "script_only",
+            )
+          ? "script_only"
+          : pairValues.every((value) => value === "different")
+            ? "different"
+            : "partial";
+    statusByKey.set(key, status);
+    matchedRegionsByKey.set(key, regions);
+    pairStatusesByKey.set(key, pairStatuses);
+    partnersByKey.set(
+      key,
+      regions.flatMap((region) =>
+        group
+          .filter((entry) => entry.region === region)
+          .map(
+            (entry) =>
+              `${REGION_META[region].zh}：${entry.target_text}`,
+          ),
+      ),
+    );
   }
 
   return entries.map((entry) => {
@@ -232,6 +289,8 @@ export const annotateRegionalComparisons = (
       ...entry,
       comparison_status: statusByKey.get(key) ?? "unpaired",
       comparison_partners: partnersByKey.get(key) ?? [],
+      comparison_matched_regions: matchedRegionsByKey.get(key) ?? [],
+      comparison_pair_statuses: pairStatusesByKey.get(key) ?? [],
     };
   });
 };
@@ -254,6 +313,28 @@ export const comparisonSummary = (
   };
   for (const status of groups.values()) counts[status] += 1;
   return { counts, total: groups.size };
+};
+
+export const comparisonCoverageSummary = (
+  entries: CorpusEntry[],
+): { twoRegions: number; threeRegions: number; total: number } => {
+  const coverage = new Map<string, number>();
+  for (const entry of entries) {
+    if (!entry.english_key || !entry.comparison_matched_regions?.length) continue;
+    coverage.set(
+      entry.english_key,
+      Math.max(
+        coverage.get(entry.english_key) ?? 0,
+        entry.comparison_matched_regions.length,
+      ),
+    );
+  }
+  const values = [...coverage.values()];
+  return {
+    twoRegions: values.filter((value) => value === 2).length,
+    threeRegions: values.filter((value) => value === 3).length,
+    total: values.length,
+  };
 };
 
 export const categoryLabel = (
@@ -334,6 +415,8 @@ export const makeCsv = (entries: CorpusEntry[]): string => {
     "source_url",
     "english_key",
     "comparison_status",
+    "comparison_matched_regions",
+    "comparison_pair_statuses",
     "review_status",
     "review_note",
     "reviewed_at",
@@ -345,7 +428,16 @@ export const makeCsv = (entries: CorpusEntry[]): string => {
   return [
     columns.join(","),
     ...entries.map((entry) =>
-      columns.map((column) => escape(entry[column as keyof CorpusEntry])).join(","),
+      columns
+        .map((column) => {
+          const value = entry[column as keyof CorpusEntry];
+          return escape(
+            typeof value === "object" && value !== null
+              ? JSON.stringify(value)
+              : value,
+          );
+        })
+        .join(","),
     ),
   ].join("\n");
 };

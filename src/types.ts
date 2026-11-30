@@ -8,7 +8,7 @@ export type CategoryId =
   | "hybrid";
 
 export type OrientationId = "source" | "target" | "mixed";
-export type RegionId = "TW" | "CN";
+export type RegionId = "HK" | "CN" | "TW";
 export type ComparisonStatus =
   | "same"
   | "script_only"
@@ -49,6 +49,15 @@ export interface CorpusEntry {
   source_target_text?: string;
   comparison_status?: ComparisonStatus;
   comparison_partners?: string[];
+  comparison_matched_regions?: RegionId[];
+  comparison_pair_statuses?: Array<{
+    regions: [RegionId, RegionId];
+    status: ComparisonStatus;
+  }>;
+  ocr_confidence?: number;
+  ocr_chinese_raw?: string;
+  ocr_english_raw?: string;
+  matched_existing_ids?: string[];
 }
 
 export interface CategoryCounts {
@@ -80,6 +89,17 @@ export interface Manifest {
   mainland_source_url: string;
   mainland_permission: string;
   mainland_file: string;
+  hong_kong_source: string;
+  hong_kong_page_url: string;
+  hong_kong_pdf_url: string;
+  hong_kong_file: string;
+  hong_kong_review_file: string;
+  hong_kong_collected: string;
+  hong_kong_ocr_rows: number;
+  hong_kong_ocr_low_confidence_rows: number;
+  hong_kong_source_note: string;
+  three_region_concepts: number;
+  two_region_concepts: number;
   raw_rows: number;
   missing_cells: number;
   multi_equivalent: number;

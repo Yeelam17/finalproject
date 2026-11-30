@@ -19,6 +19,7 @@ import {
   formatNumber,
   percentage,
   REGION_META,
+  REGION_ORDER,
 } from "../lib";
 
 interface ExplorerPageProps {
@@ -184,11 +185,11 @@ export function ExplorerPage({
             <span>{copy.multiRows}</span>
           </div>
           <div>
-            <strong>{formatNumber(manifest.matched_unique_english_terms)}</strong>
+            <strong>{formatNumber(manifest.three_region_concepts)}</strong>
             <span>
               {language === "en"
-                ? "matched English concepts"
-                : "可配對英文概念"}
+                ? "concepts in all three regions"
+                : "三地共同配對概念"}
             </span>
           </div>
           <div>
@@ -207,6 +208,9 @@ export function ExplorerPage({
             </a>
             <a href={asset("data/source/china_food_composition_matched.csv")} download>
               CN <span aria-hidden="true">↓</span>
+            </a>
+            <a href={asset("data/source/hk_market_terms.csv")} download>
+              HK <span aria-hidden="true">↓</span>
             </a>
           </div>
         </aside>
@@ -230,13 +234,13 @@ export function ExplorerPage({
           </span>
           <h2 id="comparison-title">
             {language === "en"
-              ? "Is it a different word, or only a different script?"
-              : "這是用詞不同，還是只是字形不同？"}
+              ? "How do Hong Kong, Mainland China, and Taiwan name the same food?"
+              : "香港、中國大陸與臺灣如何命名同一種食物？"}
           </h2>
           <p>
             {language === "en"
-              ? "Taiwan's Traditional Chinese is normalized to Simplified Chinese before comparison, so character conversion is not mistaken for a translation choice."
-              : "比較前先把臺灣繁體詞轉為簡體，避免把單純的字形轉換誤判為翻譯選擇。"}
+              ? "Every available regional pair is compared after script normalization. For concepts found in all three regions, the summary reflects whether all pairs agree, overlap partly, or diverge."
+              : "所有可供比較的地區配對都會先做字形正規化；若同一概念存在於三地，摘要會綜合三組配對，區分全部相同、部分重疊與全部不同。"}
           </p>
         </div>
         <div className="comparison-options">
@@ -277,7 +281,7 @@ export function ExplorerPage({
           ))}
         </div>
         <div className="region-key">
-          {(Object.keys(REGION_META) as Array<keyof typeof REGION_META>).map(
+          {REGION_ORDER.map(
             (region) => (
               <span key={region}>
                 <i style={{ background: REGION_META[region].color }} />
@@ -359,13 +363,13 @@ export function ExplorerPage({
                 <div>
                   <h3>
                     {language === "en"
-                      ? "Compare regional strategies"
-                      : "比較兩地的翻譯策略"}
+                      ? "Compare strategies across three regions"
+                      : "比較三地的翻譯策略"}
                   </h3>
                   <p>
                     {language === "en"
-                      ? "Choose one two-level flow at a time: region to strategy, or strategy to equivalence."
-                      : "每次只顯示兩層流程：地區到策略，或策略到對等狀態。"}
+                      ? "Each region has equal width in the region-to-strategy view; labels retain actual term counts."
+                      : "地區到策略視圖讓三地各占相同寬度，節點仍標示實際詞條數。"}
                   </p>
                 </div>
               </header>
@@ -415,7 +419,7 @@ export function ExplorerPage({
                   <p>
                     {language === "en"
                       ? "How does English term length relate to Chinese character length in each region?"
-                      : "兩地譯法的中文字數與英文詞長有何關係？"}
+                      : "三地譯法的中文字數與英文詞長有何關係？"}
                   </p>
                 </div>
               </header>
@@ -502,6 +506,14 @@ export function ExplorerPage({
           >
             <span>CN</span>
             <strong>{copy.downloadMainland}</strong>
+          </a>
+          <a href={asset("data/source/hk_market_terms.csv")} download>
+            <span>HK</span>
+            <strong>{copy.downloadHongKong}</strong>
+          </a>
+          <a href={asset("data/source/hk_market_terms_review.csv")} download>
+            <span>覆核</span>
+            <strong>{copy.downloadHongKongReview}</strong>
           </a>
         </div>
       </section>

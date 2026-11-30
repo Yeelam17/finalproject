@@ -6,6 +6,7 @@ import {
   COMPARISON_META,
   ORIENTATION_META,
   REGION_META,
+  REGION_ORDER,
   categoryLabel,
   downloadText,
   formatNumber,
@@ -121,8 +122,11 @@ export function FilterBar({
             onChange={(event) => onFilter("region", event.target.value)}
           >
             <option value="all">{copy.all}</option>
-            <option value="TW">{REGION_META.TW[language === "en" ? "en" : "zh"]}</option>
-            <option value="CN">{REGION_META.CN[language === "en" ? "en" : "zh"]}</option>
+            {REGION_ORDER.map((region) => (
+              <option key={region} value={region}>
+                {REGION_META[region][language === "en" ? "en" : "zh"]}
+              </option>
+            ))}
           </select>
         </label>
         <label>
@@ -422,35 +426,97 @@ export function TermDetail({
           </dd>
         </div>
       </dl>
-      {entry.comparison_status &&
-        entry.comparison_status !== "unpaired" &&
-        entry.comparison_partners &&
-        entry.comparison_partners.length > 1 && (
-          <div className="regional-pair-panel">
-            <div>
-              <span>{copy.regionalPeers}</span>
-              <strong
-                style={{
-                  color: COMPARISON_META[entry.comparison_status].color,
-                }}
+      <div className="regional-pair-panel">
+        <div>
+          <span>{copy.regionalPeers}</span>
+          <strong
+            style={{
+              color:
+                COMPARISON_META[entry.comparison_status ?? "unpaired"].color,
+            }}
+          >
+            {
+              COMPARISON_META[entry.comparison_status ?? "unpaired"][
+                language === "en" ? "en" : "zh"
+              ]
+            }
+          </strong>
+        </div>
+        <div className="region-coverage">
+          {REGION_ORDER.map((region) => {
+            const partner = entry.comparison_partners?.find((value) =>
+              value.startsWith(`${REGION_META[region].zh}：`),
+            );
+            return (
+              <div
+                key={region}
+                className={
+                  partner ? "region-coverage__found" : "region-coverage__missing"
+                }
+                style={
+                  partner
+                    ? ({
+                        "--region-color": REGION_META[region].color,
+                      } as CSSProperties)
+                    : undefined
+                }
               >
-                {COMPARISON_META[entry.comparison_status][
-                  language === "en" ? "en" : "zh"
-                ]}
-              </strong>
-            </div>
-            <ul>
-              {entry.comparison_partners.map((partner) => (
-                <li key={partner}>{partner}</li>
-              ))}
-            </ul>
-            <small>{copy.comparisonBasedOn}</small>
-          </div>
+                <span>{REGION_META[region][language === "en" ? "en" : "zh"]}</span>
+                <strong>{partner?.split("：").slice(1).join("：") ?? "—"}</strong>
+                {!partner && (
+                  <small>
+                    {language === "en" ? "No matched term" : "沒有配對詞"}
+                  </small>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {!!entry.comparison_pair_statuses?.length && (
+          <ul className="pair-status-list">
+            {entry.comparison_pair_statuses.map(({ regions, status }) => (
+              <li key={`${regions[0]}-${regions[1]}`}>
+                <span>
+                  {REGION_META[regions[0]][
+                    language === "en" ? "shortEn" : "shortZh"
+                  ]}{" "}
+                  ×{" "}
+                  {REGION_META[regions[1]][
+                    language === "en" ? "shortEn" : "shortZh"
+                  ]}
+                </span>
+                <strong style={{ color: COMPARISON_META[status].color }}>
+                  {
+                    COMPARISON_META[status][
+                      language === "en" ? "shortEn" : "shortZh"
+                    ]
+                  }
+                </strong>
+              </li>
+            ))}
+          </ul>
         )}
+        <small>{copy.comparisonBasedOn}</small>
+      </div>
       <div className="detail-field">
         <span>{language === "en" ? "Classification evidence" : "分類證據"}</span>
         <p>{entry.category_evidence}</p>
       </div>
+      {entry.region === "HK" && (
+        <div className="ocr-warning">
+          <strong>{language === "en" ? "OCR source — provisional" : "OCR 擷取，暫定資料"}</strong>
+          <p>
+            {language === "en"
+              ? `This pair was extracted from the FEHD booklet and has not been human-verified. OCR confidence: ${Math.round((entry.ocr_confidence ?? 0) * 100)}%.`
+              : `這組詞由食環署小冊子以 OCR 擷取，尚未經人工核對。OCR 信心值：${Math.round((entry.ocr_confidence ?? 0) * 100)}%。`}
+          </p>
+          {(entry.ocr_chinese_raw || entry.ocr_english_raw) && (
+            <small>
+              OCR: {entry.ocr_english_raw} / {entry.ocr_chinese_raw}
+            </small>
+          )}
+        </div>
+      )}
       {entry.review_note && (
         <div className="detail-field">
           <span>{language === "en" ? "Human review note" : "人工校對備註"}</span>

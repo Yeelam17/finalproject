@@ -1,0 +1,18 @@
+{
+  "title_zh": "「街市內常見的食/用品及服務行業」多種語言小冊子",
+  "title_en": "Common Food/Goods Items and Service Trades in Public Markets",
+  "publisher": "Food and Environmental Hygiene Department, Hong Kong SAR",
+  "source_page": "https://www.fehd.gov.hk/tc_chi/pleasant_environment/tidy_market/public_market_items_booklet.html",
+  "source_pdf": "https://www.fehd.gov.hk/english/pleasant_environment/tidy_market/market_list_23092026.pdf",
+  "source_sha256": "a09fa099e7752537a30d3ec622e007936e846bf92bc76df330bbb044fb8f8acc",
+  "retrieved": "2026-11-30",
+  "pages_processed": [
+    5,
+    45
+  ],
+  "extracted_rows": 607,
+  "matched_to_existing_corpus": 132,
+  "unique_english_terms": 606,
+  "low_confidence_rows": 492,
+  "extraction_method": "macOS Vision OCR with Chinese/English recognition, spatial row/column pairing, conservative spelling fixes, and explicit review flags."
+}

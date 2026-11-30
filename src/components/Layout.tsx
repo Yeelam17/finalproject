@@ -114,6 +114,13 @@ export function Layout({
           >
             {language === "en" ? "China food-name source" : "中國食物名稱來源"}
           </a>
+          <a
+            href="https://www.fehd.gov.hk/tc_chi/pleasant_environment/tidy_market/public_market_items_booklet.html"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {language === "en" ? "FEHD market booklet" : "食環署街市小冊子"}
+          </a>
         </nav>
       </footer>
     </div>

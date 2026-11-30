@@ -10,6 +10,7 @@ import {
   CATEGORY_ORDER,
   COMPARISON_META,
   categoryLabel,
+  comparisonCoverageSummary,
   comparisonSummary,
   formatNumber,
   hanLength,
@@ -43,6 +44,7 @@ export function ReportPage({
     entries.reduce((sum, entry) => sum + hanLength(entry.target_primary), 0) /
     entries.length;
   const comparison = comparisonSummary(entries);
+  const coverage = comparisonCoverageSummary(entries);
 
   return (
     <article className="page report-page">
@@ -63,8 +65,12 @@ export function ReportPage({
             {manifest.mainland_collected}
           </span>
           <span>
-            {language === "en" ? "Sources" : "來源"} · NAER + China Food
-            Composition Table
+            {language === "en" ? "Hong Kong" : "香港"} ·{" "}
+            {manifest.hong_kong_collected}
+          </span>
+          <span>
+            {language === "en" ? "Sources" : "來源"} · FEHD + NAER + China
+            Food Composition Table
           </span>
         </div>
       </header>
@@ -161,7 +167,7 @@ export function ReportPage({
                       <h3>
                         {language === "en"
                           ? "How matched food names differ across regions"
-                          : "配對食物名稱在兩地之間的差異"}
+                          : "配對食物名稱在三地之間的差異"}
                       </h3>
                     </div>
                     <div className="distribution-visual">
@@ -202,8 +208,8 @@ export function ReportPage({
                     </div>
                     <figcaption>
                       {language === "en"
-                        ? `Across ${comparison.total} matched English concepts, ${comparison.counts.same} use identical wording, ${comparison.counts.script_only} differ only through Chinese script, ${comparison.counts.partial} share a partial term, and ${comparison.counts.different} use substantively different terminology.`
-                        : `在 ${comparison.total} 個可配對英文概念中，${comparison.counts.same} 個用詞完全相同，${comparison.counts.script_only} 個只有中文字形差異，${comparison.counts.partial} 個有部分詞語重疊，${comparison.counts.different} 個使用實質不同的術語。`}
+                        ? `Across ${comparison.total} concepts with at least two regional matches, ${comparison.counts.same} have identical wording in every available pair, ${comparison.counts.script_only} differ only through Chinese script, ${comparison.counts.partial} have mixed or partial agreement, and ${comparison.counts.different} diverge in every available pair. ${coverage.threeRegions} concepts have all three regions.`
+                        : `在 ${comparison.total} 個至少有兩地配對的英文概念中，${comparison.counts.same} 個所有可用配對完全相同，${comparison.counts.script_only} 個只有中文字形差異，${comparison.counts.partial} 個部分重疊或各地關係不一致，${comparison.counts.different} 個在所有配對中均使用不同術語。另有 ${coverage.threeRegions} 個概念具備三地資料。`}
                     </figcaption>
                   </figure>
 
@@ -222,6 +228,16 @@ export function ReportPage({
                         {language === "en"
                           ? "terms with multiple equivalents"
                           : "多重對等詞條"}
+                      </span>
+                    </div>
+                    <div>
+                      <strong>
+                        {coverage.twoRegions} + {coverage.threeRegions}
+                      </strong>
+                      <span>
+                        {language === "en"
+                          ? "two-region + three-region concepts"
+                          : "兩地 + 三地配對概念"}
                       </span>
                     </div>
                     <div>
@@ -263,6 +279,12 @@ export function ReportPage({
               <li>
                 National Academy for Educational Research. “樂詞網.” Accessed
                 November 24, 2026. https://terms.naer.edu.tw/.
+              </li>
+              <li>
+                Food and Environmental Hygiene Department, Hong Kong SAR.
+                “Common Food/Goods Items and Service Trades in Public
+                Markets.” Accessed November 30, 2026.
+                https://www.fehd.gov.hk/tc_chi/pleasant_environment/tidy_market/public_market_items_booklet.html.
               </li>
               <li>
                 Toury, Gideon. 2012. <em>Descriptive Translation Studies and
